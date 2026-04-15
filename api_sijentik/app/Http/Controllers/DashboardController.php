@@ -51,15 +51,32 @@ class DashboardController extends Controller
             'recentReports' => $recentReports,
         ]);
     }
-
     public function dashboardKader($id)
     {
         $userId = $id;
 
-        $user = DB::table('users')
-            ->where('id', $userId)
-            ->first();
+        // 🔥 Ambil user
+        $user = DB::table('users')->where('id', $userId)->first();
 
+        // 🔥 Kalau user tidak ditemukan
+        if (!$user) {
+            return response()->json([
+                "message" => "User tidak ditemukan",
+                "user" => [
+                    "name" => "-",
+                    "wilayah" => "-"
+                ],
+                "stats" => [
+                    "total_laporan" => 0,
+                    "disetujui" => 0,
+                    "menunggu" => 0,
+                    "ditolak" => 0,
+                    "persentase_disetujui" => 0
+                ]
+            ], 404);
+        }
+
+        // 🔥 Statistik laporan
         $totalLaporan = DB::table('laporan')
             ->where('user_id', $userId)
             ->count();
@@ -85,8 +102,9 @@ class DashboardController extends Controller
 
         return response()->json([
             "user" => [
-                "name" => $user->name ?? "",
-                "wilayah" => $user->address ?? ""
+                // 🔥 pastikan field tidak null
+                "name" => $user->name ?? "-",
+                "wilayah" => $user->address ?? "-" // ⚠️ cek nama kolom di DB!
             ],
             "stats" => [
                 "total_laporan" => $totalLaporan,

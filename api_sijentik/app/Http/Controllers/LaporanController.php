@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Laporan;
+use Illuminate\Support\Facades\DB;
 
 class LaporanController extends Controller
 {
@@ -44,10 +45,7 @@ class LaporanController extends Controller
         ], 200);
     }
 
-
-    // =================================
     // USER/KADER - HISTORY LAPORAN
-    // =================================
     public function laporanUser()
     {
         $laporan = Laporan::where('user_id', Auth::id())
@@ -78,13 +76,11 @@ class LaporanController extends Controller
         ], 200);
     }
 
-
-    // =================================
     // TAMBAH LAPORAN
-    // =================================
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'user_id' => 'required|exists:users,id', // 🔥 TAMBAH INI
             'judul' => 'required|string|max:255',
             'ada_jentik' => 'required|boolean',
             'tanggal' => 'required|date',
@@ -93,7 +89,7 @@ class LaporanController extends Controller
             'alamat' => 'nullable|string',
             'gambar' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ]);
-
+    
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
@@ -101,15 +97,15 @@ class LaporanController extends Controller
                 'errors' => $validator->errors()
             ], 422);
         }
-
+    
         $gambarPath = null;
-
+    
         if ($request->hasFile('gambar')) {
             $gambarPath = $request->file('gambar')->store('laporan', 'public');
         }
-
+    
         $laporan = Laporan::create([
-            'user_id' => Auth::id(),
+            'user_id' => $request->user_id, // 🔥 FIX DI SINI
             'judul' => $request->judul,
             'ada_jentik' => $request->ada_jentik,
             'tanggal' => $request->tanggal,
@@ -120,14 +116,13 @@ class LaporanController extends Controller
             'status' => 'proses',
             'catatan_petugas' => null
         ]);
-
+    
         return response()->json([
             'success' => true,
             'message' => 'Laporan berhasil disimpan',
             'data' => $laporan
         ], 201);
     }
-
 
     // =================================
     // DETAIL LAPORAN
@@ -221,29 +216,39 @@ class LaporanController extends Controller
     }
 
     public function dashboard()
-{
-    $totalLaporan = DB::table('laporan')->count();
+    {
+        $totalLaporan = DB::table('laporan')->count();
 
-    $laporanDiproses = DB::table('laporan')
-        ->where('status', 'proses')
-        ->count();
+        $laporanDiproses = DB::table('laporan')
+            ->where('status', 'proses')
+            ->count();
 
-    $laporanSelesai = DB::table('laporan')
-        ->where('status', 'diterima')
-        ->count();
+        $laporanSelesai = DB::table('laporan')
+            ->where('status', 'diterima')
+            ->count();
 
-    $recentReports = DB::table('laporan')
-        ->orderBy('created_at','desc')
-        ->limit(5)
-        ->get();
+        $recentReports = DB::table('laporan')
+            ->orderBy('created_at', 'desc')
+            ->limit(5)
+            ->get();
 
-    return response()->json([
-        'stats'=>[
-            'totalLaporan'=>$totalLaporan,
-            'laporanDiproses'=>$laporanDiproses,
-            'laporanSelesai'=>$laporanSelesai
-        ],
-        'recentReports'=>$recentReports
-    ]);
-}
+        return response()->json([
+            'stats' => [
+                'totalLaporan' => $totalLaporan,
+                'laporanDiproses' => $laporanDiproses,
+                'laporanSelesai' => $laporanSelesai
+            ],
+            'recentReports' => $recentReports
+        ]);
+    }
+    public function laporanByUser($id)
+    {
+        $laporan = DB::table('laporan')
+            ->where('user_id', $id)
+            ->orderBy('created_at', 'desc')
+            ->limit(2)
+            ->get();
+    
+        return response()->json($laporan);
+    }
 }

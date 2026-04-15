@@ -299,6 +299,14 @@ class UserController extends Controller
     {
         $users = User::where('role', 'Kader')->get();
 
+        foreach ($users as $user) {
+            if ($user->profile_photo) {
+                $user->profile_photo = 'storage/' . $user->profile_photo;
+            } else {
+                $user->profile_photo = null;
+            }
+        }
+
         return response()->json([
             'message' => 'Data kader berhasil diambil',
             'data' => $users
@@ -309,19 +317,23 @@ class UserController extends Controller
     // =========================================
 // MENAMPILKAN KADER APPROVED
 // =========================================
-    public function kaderApproved()
-    {
-        $users = User::where('role', 'Kader')
-            ->where('status', 'approved')
-            ->get();
+public function kaderApproved()
+{
+    $users = User::where('role', 'Kader')
+        ->where('status', 'approved')
+        ->get()
+        ->map(function ($user) {
+            $user->photo_url = $user->photo
+                ? asset('storage/' . $user->photo)
+                : null;
+            return $user;
+        });
 
-        return response()->json([
-            'message' => 'Data kader approved',
-            'data' => $users
-        ]);
-    }
-
-
+    return response()->json([
+        'message' => 'Data kader approved',
+        'data' => $users
+    ]);
+}
     // =========================================
 // DETAIL USER
 // =========================================
@@ -385,7 +397,7 @@ class UserController extends Controller
 
     public function profile()
     {
-        $user = User::find(6); // id user yang ada di database
+        $user = User::where('email', 'rifaulardiyanto@gmail.com')->first();
 
         return response()->json([
             "success" => true,
@@ -409,36 +421,45 @@ class UserController extends Controller
     {
         $request->validate([
             'profile_photo' => 'required|image|mimes:jpg,jpeg,png|max:2048',
-            'user_id' => 'required'
         ]);
-    
-        $user = User::find($request->user_id);
-    
-        if (!$user) {
-            return response()->json([
-                "success" => false,
-                "message" => "User tidak ditemukan"
-            ]);
-        }
-    
+
+        $user = User::where('email', 'rifaulardiyanto@gmail.com')->first();
+
         if ($request->hasFile('profile_photo')) {
-    
-            // hapus foto lama
+
             if ($user->profile_photo) {
                 Storage::disk('public')->delete($user->profile_photo);
             }
-    
-            // upload foto baru
+
             $path = $request->file('profile_photo')->store('profile', 'public');
-    
+
             $user->profile_photo = $path;
             $user->save();
         }
-    
+
         return response()->json([
             "success" => true,
             "message" => "Foto profil berhasil diupload",
             "photo_url" => asset('storage/' . $user->profile_photo)
         ]);
     }
+
+    //delete user
+
+    public function destroy($id)
+{
+    $user = User::find($id);
+
+    if (!$user) {
+        return response()->json([
+            'message' => 'User tidak ditemukan'
+        ], 404);
+    }
+
+    $user->delete();
+
+    return response()->json([
+        'message' => 'User berhasil dihapus'
+    ]);
+}
 }
