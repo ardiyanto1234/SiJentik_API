@@ -395,10 +395,17 @@ public function kaderApproved()
 
     }
 
-    public function profile()
+    public function profile(Request $request)
     {
-        $user = User::where('email', 'rifaulardiyanto@gmail.com')->first();
-
+        $user = User::find($request->user_id);
+    
+        if (!$user) {
+            return response()->json([
+                "success" => false,
+                "message" => "User tidak ditemukan"
+            ], 404);
+        }
+    
         return response()->json([
             "success" => true,
             "user" => [
@@ -418,32 +425,40 @@ public function kaderApproved()
     // UPLOAD FOTO PROFILE
     // ================================
     public function uploadPhoto(Request $request)
-    {
-        $request->validate([
-            'profile_photo' => 'required|image|mimes:jpg,jpeg,png|max:2048',
-        ]);
+{
+    $request->validate([
+        'profile_photo' => 'required|image|mimes:jpg,jpeg,png|max:2048',
+        'user_id' => 'required'
+    ]);
 
-        $user = User::where('email', 'rifaulardiyanto@gmail.com')->first();
+    $user = User::find($request->user_id);
 
-        if ($request->hasFile('profile_photo')) {
-
-            if ($user->profile_photo) {
-                Storage::disk('public')->delete($user->profile_photo);
-            }
-
-            $path = $request->file('profile_photo')->store('profile', 'public');
-
-            $user->profile_photo = $path;
-            $user->save();
-        }
-
+    // 🔥 CEK WAJIB (biar gak null lagi)
+    if (!$user) {
         return response()->json([
-            "success" => true,
-            "message" => "Foto profil berhasil diupload",
-            "photo_url" => asset('storage/' . $user->profile_photo)
-        ]);
+            "success" => false,
+            "message" => "User tidak ditemukan"
+        ], 404);
     }
 
+    if ($request->hasFile('profile_photo')) {
+
+        if ($user->profile_photo) {
+            Storage::disk('public')->delete($user->profile_photo);
+        }
+
+        $path = $request->file('profile_photo')->store('profile', 'public');
+
+        $user->profile_photo = $path;
+        $user->save();
+    }
+
+    return response()->json([
+        "success" => true,
+        "message" => "Foto profil berhasil diupload",
+        "photo_url" => asset('storage/' . $user->profile_photo)
+    ]);
+}
     //delete user
 
     public function destroy($id)
